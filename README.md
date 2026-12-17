@@ -42,7 +42,7 @@
 
 ```bash
 mkdir -p ~/.agents/skills
-git clone <your-repo-url> ~/.agents/skills/law-exam-prep
+git clone https://github.com/star1-top/law-exam-prep.git ~/.agents/skills/law-exam-prep
 ```
 
 > **零环境门槛**：`scripts/` 下的 `.docx` 与 `.tsv` 生成器完全基于 Python 3 标准库原生构建 OpenXML，无需 `pip install` 任何第三方包；若本机装有 Chrome / Edge / Chromium 浏览器，将自动无头渲染输出高精度 A4 `.pdf`。
