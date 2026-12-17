@@ -43,8 +43,10 @@ def extract_cards(md_text: str, course: str) -> List[Tuple[str, str, str]]:
             return
         safe_ch = re.sub(r"\s+", "_", cur_chapter)
         if mode in ("term", "book_term"):
-            # 尝试从段首 **概念名** 提取词条名
-            m = re.match(r"^\*\*(.+?)\*\*", content)
+            # 优先从非引用正文首行 **概念名** 提取词条名，避免误取 > 引用块中的助记提示标题
+            non_quote_lines = [ln.strip() for ln in buf if ln.strip() and not ln.strip().startswith(">")]
+            first_body = non_quote_lines[0] if non_quote_lines else content
+            m = re.match(r"^\*\*(.+?)\*\*", first_body)
             term_name = m.group(1) if m else (cur_question or cur_topic or "名词解释")
             front = f"【{course} · 名词解释】{html.escape(term_name)}"
             back = md_to_anki_html(content)

@@ -58,6 +58,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -1005,6 +1006,9 @@ def render_html_to_pdf(html_str: str, pdf_path: Path) -> bool:
         return False
 
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    if pdf_path.exists():
+        pdf_path.unlink()
+
     with tempfile.TemporaryDirectory() as tmpdir:
         html_file = Path(tmpdir) / "paper.html"
         html_file.write_text(html_str, encoding="utf-8")
@@ -1014,13 +1018,47 @@ def render_html_to_pdf(html_str: str, pdf_path: Path) -> bool:
             "--headless",
             "--disable-gpu",
             "--no-sandbox",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-extensions",
+            "--disable-background-networking",
+            "--disable-sync",
             f"--user-data-dir={profile_dir}",
             "--no-pdf-header-footer",
             f"--print-to-pdf={pdf_path.resolve()}",
             html_file.resolve().as_uri(),
         ]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
-        return res.returncode == 0 and pdf_path.exists() and pdf_path.stat().st_size > 0
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        deadline = time.monotonic() + 30.0
+        last_size = -1
+        stable_ticks = 0
+        while time.monotonic() < deadline:
+            ret = proc.poll()
+            if pdf_path.exists():
+                cur_size = pdf_path.stat().st_size
+                if cur_size > 0 and cur_size == last_size:
+                    stable_ticks += 1
+                    if ret is not None or stable_ticks >= 3:
+                        break
+                else:
+                    last_size = cur_size
+                    stable_ticks = 0
+            elif ret is not None:
+                break
+            time.sleep(0.2)
+
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+        return pdf_path.exists() and pdf_path.stat().st_size > 0
 
 
 def main() -> None:
